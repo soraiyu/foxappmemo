@@ -108,6 +108,33 @@ apksigner sign \
 
 ---
 
+## Signing key custody
+
+The release signing key is a single point of failure for **all**
+distribution channels: F-Droid distributes the developer-signed APK
+(see `AllowedAPKSigningKeys` in fdroiddata), and GitHub Releases use
+the same key.
+
+- The keystore exists **only** as GitHub Actions Secrets in this
+  repository (`ANDROID_KEYSTORE_BASE64` and the related secrets).
+- The keystore-generation workflow deletes the local `release.jks`
+  after registering the secrets, and GitHub Secrets are write-only —
+  the keystore **cannot be read back** from this repository.
+- Whether a separate backup was taken when the key was generated
+  (March 2026) is **unconfirmed**. If none exists, the key can no
+  longer be exported or recovered.
+- Losing the key or the secrets means no further updates can be
+  published on any channel, including F-Droid.
+- Verified 2026-12-07: the certificate SHA-256 of the published
+  v1.2.2 APK matches the `AllowedAPKSigningKeys` entry in fdroiddata.
+
+Treat the repository's Secrets as the key itself. In particular, do
+**not** re-run the keystore-generation workflow: it replaces the
+secrets with a fresh keystore, which would break updates for every
+installed user.
+
+---
+
 ## Run unit tests
 
 ```bash
