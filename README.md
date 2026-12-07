@@ -4,14 +4,22 @@ A fully offline Android app for tracking, rating, and annotating your installed 
 
 ---
 
+## Download
+
+[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" height="80">](https://f-droid.org/packages/com.rtneg.foxappmemo/)
+
+Or download the signed APK from [GitHub Releases](../../releases).
+
+---
+
 ## Features
 
 - **Browse installed apps** – pick any app from the on-device list and add it to your memo list with one tap
-- **Rich memos** – attach a free-text note to any app
+- **Memos** – attach a free-text note to any app
 - **Simple ratings** – three-level rating: 自分向きじゃない / ふつう / 好き
 - **Status labels** – _Trying / Main / Avoid / Blacklist / Reconsider_
 - **Tags** – create tags on the fly and filter by multiple tags at once; app genre is auto-detected from the OS and pre-filled as a tag
-- **Powerful filters** – search by name or package name, filter by status, tags, and specific rating values via chips
+- **Filters** – search by name or package name, filter by status, tags, and specific rating values via chips
 - **JSON export** – save your full memo list as a pretty-printed JSON file using the Storage Access Framework (you choose the destination)
 - **Swipe to delete** with confirmation
 - **Material You / Material 3** design with a warm fox-inspired colour palette
@@ -23,6 +31,12 @@ A fully offline Android app for tracking, rating, and annotating your installed 
 - **No internet permission** – the app never makes any network requests
 - All data is stored locally in a Room (SQLite) database on your device
 - The only permission declared is `QUERY_ALL_PACKAGES` (required on Android 11+ to enumerate installed apps)
+
+---
+
+## Screenshots
+
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01.jpg" width="270" alt="App list"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02.jpg" width="270" alt="Memo detail"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/03.jpg" width="270" alt="Filters">
 
 ---
 
