@@ -10,6 +10,14 @@ A fully offline Android app for tracking, rating, and annotating your installed 
 
 Or download the signed APK from [GitHub Releases](../../releases).
 
+#### Obtainium
+
+Install and receive automatic update notifications directly from GitHub Releases using [Obtainium](https://github.com/ImranR98/Obtainium).
+
+[<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="54">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.rtneg.foxappmemo%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fsoraiyu%2Ffoxappmemo%22%2C%22author%22%3A%22soraiyu%22%2C%22name%22%3A%22FoxAppMemo%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22filterReleaseNotesByRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22verifyLatestTag%5C%22%3Afalse%2C%5C%22dontSortReleasesList%5C%22%3Afalse%2C%5C%22useLatestAssetDateAsReleaseDate%5C%22%3Afalse%2C%5C%22trackOnly%5C%22%3Afalse%2C%5C%22versionDetection%5C%22%3Atrue%2C%5C%22releaseTitleAsVersion%5C%22%3Afalse%2C%5C%22castNonInstallableLinksAsDownloadLinks%5C%22%3Afalse%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%2C%5C%22appName%5C%22%3A%5C%22%5C%22%2C%5C%22shizukuPretendToBeGooglePlay%5C%22%3Afalse%2C%5C%22allowInsecure%5C%22%3Afalse%2C%5C%22exemptFromBackgroundUpdates%5C%22%3Afalse%2C%5C%22skipUpdateNotifications%5C%22%3Afalse%2C%5C%22about%5C%22%3A%5C%22%5C%22%7D%22%2C%22apkFilterRegEx%22%3A%22app-release%5C%5C.apk%22%2C%22overrideSource%22%3Anull%7D)
+
+Alternatively, import [`obtainium_config.json`](obtainium_config.json) directly in Obtainium via **Add App → Import** to add FoxAppMemo with the correct settings.
+
 ---
 
 ## Features
