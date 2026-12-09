@@ -4,56 +4,81 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Fox head - orange body -->
-    <path
-        android:fillColor="#E8631A"
-        android:pathData="M54,20 C35,20 22,35 22,52 C22,68 33,80 54,82 C75,80 86,68 86,52 C86,35 73,20 54,20 Z" />
-    <!-- Fox ears - left -->
-    <path
-        android:fillColor="#E8631A"
-        android:pathData="M30,30 L22,14 L42,24 Z" />
-    <!-- Fox ears - right -->
-    <path
-        android:fillColor="#E8631A"
-        android:pathData="M78,30 L86,14 L66,24 Z" />
-    <!-- Inner ear - left (pink) -->
-    <path
-        android:fillColor="#FFB300"
-        android:pathData="M32,28 L26,17 L40,24 Z" />
-    <!-- Inner ear - right (pink) -->
-    <path
-        android:fillColor="#FFB300"
-        android:pathData="M76,28 L82,17 L68,24 Z" />
-    <!-- White face area -->
-    <path
-        android:fillColor="#FFF8F0"
-        android:pathData="M54,40 C44,40 36,48 36,60 C36,70 44,78 54,78 C64,78 72,70 72,60 C72,48 64,40 54,40 Z" />
-    <!-- Eyes - left -->
-    <path
-        android:fillColor="#321911"
-        android:pathData="M40,55 A4,4 0 1,0 48,55 A4,4 0 1,0 40,55 Z" />
-    <!-- Eyes - right -->
-    <path
-        android:fillColor="#321911"
-        android:pathData="M60,55 A4,4 0 1,0 68,55 A4,4 0 1,0 60,55 Z" />
-    <!-- Eye shine - left -->
+    <!-- Fox mask face (launcher foreground, design A2) -->
+    <!-- Face silhouette, including the fluffy chin fur -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M44.5,53 A1.5,1.5 0 1,0 47.5,53 A1.5,1.5 0 1,0 44.5,53 Z" />
-    <!-- Eye shine - right -->
+        android:pathData="M27,42 C25.5,32 27,23 31,17.5 C32,15.8 35,15.8 36.8,18.2 C42,24 46,30 48,35.5 C51,34.2 57,34.2 60,35.5 C62,30 66,24 71.2,18.2 C73,15.8 76,15.8 77,17.5 C81,23 82.5,32 81,42 C84,48 86,54 86,59 C88,61 88.3,62.8 86.8,64.3 C85.2,65.3 84.3,66.5 84.8,68.3 C86.8,70.8 86.3,73.8 84,76 C88,80 90,84 86,87.5 C80,90.5 72,89 66,90.5 C61,91.8 57,92.5 54,92.5 C51,92.5 47,91.8 42,90.5 C36,89 28,90.5 22,87.5 C18,84 20,80 24,76 C21.7,73.8 21.2,70.8 23.2,68.3 C23.7,66.5 22.8,65.3 21.2,64.3 C19.7,62.8 20,61 22,59 C22,54 24,48 27,42 Z" />
+    <!-- Chin fur shading -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M64.5,53 A1.5,1.5 0 1,0 67.5,53 A1.5,1.5 0 1,0 64.5,53 Z" />
+        android:fillColor="#EAE4DC"
+        android:pathData="M24,74.5 C32,81.5 42,85 48,85.3 C51,85.5 52.8,84.2 54,83.4 C55.2,84.2 57,85.5 60,85.3 C66,85 76,81.5 84,74.5 C86,79 85,84 80,86.8 C74,89.5 67,88.3 62,89.8 C59,90.7 56.5,91.3 54,91.3 C51.5,91.3 49,90.7 46,89.8 C41,88.3 34,89.5 28,86.8 C23,84 22,79 24,74.5 Z" />
+    <!-- Inner ears -->
+    <path
+        android:fillColor="#F3A95E"
+        android:pathData="M38,19.8 C44,23.8 48.8,29 49.4,33.8 C49.8,37.5 47.2,40.8 43.6,41.6 C40,42.4 36.6,40.4 35.4,36.6 C33.9,31.5 34.8,24 38,19.8 Z" />
+    <path
+        android:fillColor="#F3A95E"
+        android:pathData="M70,19.8 C64,23.8 59.2,29 58.6,33.8 C58.2,37.5 60.8,40.8 64.4,41.6 C68,42.4 71.4,40.4 72.6,36.6 C74.1,31.5 73.2,24 70,19.8 Z" />
+    <!-- Tag string, looped over the left ear -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#A5825A"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:pathData="M21.9,46.8 C24.5,40.5 30.5,35.5 36,33.8" />
+    <!-- Memo tag hanging from the left ear -->
+    <group
+        android:pivotX="21.75"
+        android:pivotY="58"
+        android:rotation="-11">
+        <path
+            android:fillColor="#D3A977"
+            android:pathData="M18,43.5 L26.5,43.5 L31.2,48.5 L31.2,69.5 C31.2,71.4 29.8,72.6 28,72.6 L15.5,72.6 C13.7,72.6 12.3,71.4 12.3,69.5 L12.3,48.5 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M19.75,48.3 A2,2 0 1,1 23.75,48.3 A2,2 0 1,1 19.75,48.3 Z" />
+        <path
+            android:fillColor="@android:color/transparent"
+            android:strokeColor="#6E5136"
+            android:strokeWidth="2.2"
+            android:strokeLineCap="round"
+            android:pathData="M15.8,55.5 L27,55.5" />
+        <path
+            android:fillColor="@android:color/transparent"
+            android:strokeColor="#6E5136"
+            android:strokeWidth="2.2"
+            android:strokeLineCap="round"
+            android:pathData="M15.8,61 L26.2,61" />
+        <path
+            android:fillColor="@android:color/transparent"
+            android:strokeColor="#6E5136"
+            android:strokeWidth="2.2"
+            android:strokeLineCap="round"
+            android:pathData="M15.8,66.5 L27,66.5" />
+    </group>
+    <!-- Closed happy eyes -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#8A6D4F"
+        android:strokeWidth="2.1"
+        android:strokeLineCap="round"
+        android:pathData="M30,66 C35,60.5 45,60.5 50,66" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#8A6D4F"
+        android:strokeWidth="2.1"
+        android:strokeLineCap="round"
+        android:pathData="M78,66 C73,60.5 63,60.5 58,66" />
     <!-- Nose -->
     <path
-        android:fillColor="#5D4037"
-        android:pathData="M51,64 L54,60 L57,64 L54,67 Z" />
-    <!-- Tail hint at bottom -->
+        android:fillColor="#322521"
+        android:pathData="M49.3,71.5 L58.7,71.5 C59.8,71.5 60.4,72.6 59.9,73.8 C58.8,76.6 56.4,79.3 54,79.8 C51.6,79.3 49.2,76.6 48.1,73.8 C47.6,72.6 48.2,71.5 49.3,71.5 Z" />
+    <!-- Mouth -->
     <path
-        android:fillColor="#FFB300"
-        android:pathData="M54,85 C48,85 38,90 36,96 L72,96 C70,90 60,85 54,85 Z" />
-    <!-- White tail tip -->
-    <path
-        android:fillColor="#FFF8F0"
-        android:pathData="M54,92 C50,92 46,94 44,96 L64,96 C62,94 58,92 54,92 Z" />
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#C89B62"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:pathData="M48,82.6 C50,84.6 52.5,85 54,83.6 C55.5,85 58,84.6 60,82.6" />
 </vector>
