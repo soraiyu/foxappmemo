@@ -1,5 +1,2 @@
-• Auto-register newly installed apps as "trying" so a memo exists without
-having to remember to add one; reinstalls keep the existing memo/rating
-• On uninstall, a notification asks how the app was, with one-tap rating
-actions （自分向きじゃない / ふつう / 好き）; rating "not for me" moves an
-untouched record to "avoid". Can be turned off in About
+新しくインストールしたアプリを「試用中」として自動で記録するようになりました。再インストールしても既存のメモや評価はそのまま残ります。
+アプリをアンインストールすると「どうだった？」と通知で聞くようになりました。「自分向きじゃない／ふつう／好き」のワンタップで評価を残せます。About画面でオフにもできます。
