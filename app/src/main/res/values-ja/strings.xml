@@ -66,4 +66,10 @@
     <string name="onboarding_skip">スキップ</string>
     <string name="onboarding_next">次へ</string>
     <string name="onboarding_start">はじめる</string>
+    <string name="package_watch_title">インストールを自動登録</string>
+    <string name="package_watch_description">新しくインストールしたアプリを「試用中」として自動でメモ一覧に追加します。アンインストールしたときは通知で感想を聞くので、タップ1回で評価を残せます。</string>
+    <string name="uninstall_notification_title">「%s」、どうだった？</string>
+    <string name="uninstall_notification_text">評価をタップして記録するか、ここをタップしてメモを開けます。</string>
+    <string name="notification_channel_uninstall">アンインストール時の評価</string>
+    <string name="notification_channel_uninstall_desc">アプリを消したときに感想を聞きます</string>
 </resources>

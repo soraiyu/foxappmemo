@@ -93,6 +93,28 @@ interface AppDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertApp(app: AppEntity)
 
+    /**
+     * Insert only if no memo exists for the package yet.
+     * Returns the row id, or -1 when the insert was ignored.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAppIfAbsent(app: AppEntity): Long
+
+    @Query("UPDATE apps SET rating = :rating WHERE packageName = :packageName")
+    suspend fun updateRating(packageName: String, rating: Int)
+
+    @Query("UPDATE apps SET status = :status WHERE packageName = :packageName")
+    suspend fun updateStatus(packageName: String, status: String)
+
+    @Query(
+        "UPDATE apps SET installDate = :installDate, uninstallDate = NULL " +
+            "WHERE packageName = :packageName",
+    )
+    suspend fun markReinstalled(packageName: String, installDate: Long)
+
+    @Query("UPDATE apps SET uninstallDate = :uninstallDate WHERE packageName = :packageName")
+    suspend fun markUninstalled(packageName: String, uninstallDate: Long)
+
     @Update
     suspend fun updateApp(app: AppEntity)
 

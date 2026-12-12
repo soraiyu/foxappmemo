@@ -29,6 +29,9 @@ class AppRepository @Inject constructor(
     suspend fun getAppWithTags(packageName: String): AppWithTags? =
         appDao.getAppWithTags(packageName)
 
+    suspend fun getApp(packageName: String): AppEntity? =
+        appDao.getApp(packageName)
+
     // ── Filtered queries ─────────────────────────────────────────────────────
 
     /** Apps whose [AppEntity.status] matches [status]. */
@@ -75,6 +78,30 @@ class AppRepository @Inject constructor(
             }
             tagDao.deleteUnusedTags()
         }
+    }
+
+    // ── Install/uninstall watcher ─────────────────────────────────────────
+
+    /** Insert [app] only when no memo exists for its package yet. */
+    suspend fun insertAppIfAbsent(app: AppEntity) {
+        appDao.insertAppIfAbsent(app)
+    }
+
+    /** Refresh install/uninstall dates on reinstall, keeping the memo. */
+    suspend fun markReinstalled(packageName: String, installDate: Long) {
+        appDao.markReinstalled(packageName, installDate)
+    }
+
+    suspend fun markUninstalled(packageName: String, uninstallDate: Long) {
+        appDao.markUninstalled(packageName, uninstallDate)
+    }
+
+    suspend fun updateRating(packageName: String, rating: Int) {
+        appDao.updateRating(packageName, rating)
+    }
+
+    suspend fun updateStatus(packageName: String, status: String) {
+        appDao.updateStatus(packageName, status)
     }
 
     suspend fun deleteApp(packageName: String) {
