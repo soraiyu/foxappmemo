@@ -1,0 +1,784 @@
+name: Auto Tag on PR Merge
+
+on:
+  pull_request:
+    types: [closed]
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+    inputs:
+      base_branch:
+        description: 'Base branch to release from (leave empty to use the repository default branch)'
+        required: false
+        default: ''
+      bump:
+        description: 'Version bump kind for the release PR (escalates the open release PR if higher)'
+        required: false
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+        default: patch
+
+concurrency:
+  # Serialize release runs on the same base branch to prevent version/tag races
+  group: release-${{ github.event.pull_request.base.ref || inputs.base_branch || github.event.repository.default_branch }}
+  cancel-in-progress: false
+
+jobs:
+  # Phase 1: Triggered by any regular (non-release/fdroid) PR merged to main,
+  # or manually via workflow_dispatch.
+  #
+  # Coalescing release PR: at most one release PR is kept open. If one is
+  # already open, this run regenerates its release/vX.Y.Z branch from the
+  # latest base branch (version bump + changelog updates re-applied over
+  # everything merged since the last tag) and force-pushes it, instead of
+  # opening yet another release PR. Consecutive merges therefore never pile
+  # up release PRs, and no skip-release labelling is needed to batch changes:
+  # merge PRs freely, then merge the single release PR when ready to ship.
+  #
+  # The only exception is version escalation: if the merged PR's bump label
+  # (bump: minor / bump: major) requests a higher version than the open
+  # release PR targets, a fresh release PR is opened for the higher version
+  # and the old one is closed (the branch name is the version's identity
+  # throughout this workflow, so it is never reused for a different version).
+  # Any other legacy open release PRs are closed the same way.
+  #
+  # GitHub Actions never pushes directly to main — no branch protection bypass needed.
+  #
+  # Prerequisites:
+  #   • Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests"
+  prepare-release:
+    if: >-
+      (github.event_name == 'workflow_dispatch') ||
+      (github.event.pull_request.merged == true &&
+      !contains(github.event.pull_request.labels.*.name, 'release') &&
+      !contains(github.event.pull_request.labels.*.name, 'fdroid') &&
+      !contains(github.event.pull_request.labels.*.name, 'skip-release'))
+    name: Prepare Release PR
+    runs-on: ubuntu-latest
+
+    env:
+      BASE_BRANCH: ${{ github.event_name == 'workflow_dispatch' && (inputs.base_branch || github.event.repository.default_branch) || github.event.pull_request.base.ref || github.event.repository.default_branch }}
+
+    permissions:
+      contents: write       # push release/v* branch, delete superseded branches
+      pull-requests: write  # open/update/close release PRs
+      issues: write         # create/update 'release' label, comment on closed PRs
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        # Check out the base branch (e.g. main) at the post-merge state,
+        # not the synthetic refs/pull/*/merge commit.
+        ref: ${{ env.BASE_BRANCH }}
+        fetch-depth: 0
+
+    - name: Configure Git
+      run: |
+        git config user.name "github-actions[bot]"
+        git config user.email "github-actions[bot]@users.noreply.github.com"
+
+    - name: Detect open release PRs (coalescing)
+      id: detect
+      env:
+        BASE: ${{ env.BASE_BRANCH }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        # Ensure the 'release' label exists so the filtered list below works
+        # even on the very first run (--force is idempotent).
+        gh label create release \
+          --description "Automated release PR" \
+          --color "0075ca" \
+          --force
+
+        # Find release PRs this workflow previously opened for the same base
+        # branch. If one is open, this run refreshes it in place instead of
+        # opening another one. Failing loudly here is deliberate: silently
+        # creating a duplicate would reintroduce the pile-up this prevents,
+        # and the next merge retries the refresh anyway.
+        gh pr list --state open --label release --base "$BASE" --limit 50 \
+          --json number,headRefName,author,url,title \
+          > "$RUNNER_TEMP/open-release-prs.json"
+
+        python3 - <<'PYEOF'
+        import json, os, re
+
+        with open(os.path.join(os.environ['RUNNER_TEMP'], 'open-release-prs.json')) as f:
+            prs = json.load(f)
+
+        candidates = []
+        for pr in prs:
+            head = pr.get('headRefName', '')
+            author = (pr.get('author') or {}).get('login', '')
+            match = re.fullmatch(r'release/v(\d+)\.(\d+)\.(\d+)', head)
+            # Only coalesce PRs this workflow created. gh reports the Actions
+            # bot as 'app/github-actions'; the REST API uses
+            # 'github-actions[bot]'. Accept both.
+            if match and author in ('app/github-actions', 'github-actions[bot]'):
+                version = tuple(int(part) for part in match.groups())
+                candidates.append((version, pr))
+
+        # Newest version first: it becomes the coalescing target, any others
+        # are legacy leftovers to close once the refresh has succeeded.
+        candidates.sort(key=lambda item: item[0], reverse=True)
+
+        outputs = {
+            'existing_number': '',
+            'existing_version': '',
+            'existing_branch': '',
+            # Space-separated "number:branch" pairs for PRs to close later.
+            'extra_prs': '',
+        }
+        if candidates:
+            _, newest = candidates[0]
+            outputs['existing_number'] = str(newest['number'])
+            outputs['existing_branch'] = newest['headRefName']
+            outputs['existing_version'] = newest['headRefName'].removeprefix('release/v')
+            outputs['extra_prs'] = ' '.join(
+                f"{pr['number']}:{pr['headRefName']}" for _, pr in candidates[1:]
+            )
+            print(f"🔀 Open release PR found: #{newest['number']} ({newest['headRefName']}) — will refresh it in place")
+            if outputs['extra_prs']:
+                print(f"🧹 Legacy extra release PRs to close afterwards: {outputs['extra_prs']}")
+        else:
+            print('ℹ️  No open release PR — a new one will be created')
+
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+            for key, value in outputs.items():
+                f.write(f'{key}={value}\n')
+        PYEOF
+
+    - name: Inspect existing release branch
+      id: existing
+      if: steps.detect.outputs.existing_number != ''
+      env:
+        EXISTING_BRANCH: ${{ steps.detect.outputs.existing_branch }}
+      run: |
+        # Fetch the existing release branch to read its versionCode and to
+        # preserve a hand-localised Japanese fastlane changelog across the
+        # regeneration (the workflow invites manual ja edits on that branch,
+        # and regenerating from the base branch would otherwise wipe them).
+        if ! git fetch --no-tags origin "$EXISTING_BRANCH:refs/remotes/origin/$EXISTING_BRANCH"; then
+          echo "⚠️  Could not fetch $EXISTING_BRANCH — the open release PR looks broken"
+          echo "   (its head branch is gone). A fresh release PR will be created"
+          echo "   and the broken one closed."
+          echo "branch_ok=false" >> "$GITHUB_OUTPUT"
+          echo "existing_code=" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        echo "branch_ok=true" >> "$GITHUB_OUTPUT"
+
+        EXISTING_CODE=$(git show "refs/remotes/origin/$EXISTING_BRANCH:app/build.gradle.kts" 2>/dev/null \
+          | grep -E '^\s*versionCode\s*=\s*' | sed -E 's/.*=\s*([0-9]+).*/\1/')
+        echo "existing_code=$EXISTING_CODE" >> "$GITHUB_OUTPUT"
+        echo "📍 Existing release branch versionCode: ${EXISTING_CODE:-unknown}"
+
+        # Carry over hand-edited fastlane changelogs (ja and en) across the
+        # regeneration. The ja one counts as hand-edited when it exists on
+        # the release branch and differs from the en placeholder. The en
+        # one counts as hand-edited when it does not look auto-generated:
+        # generated lines are commit subjects ("• feat: ..."), while a
+        # hand-written user-facing note does not use those prefixes.
+        if [ -n "$EXISTING_CODE" ]; then
+          JA_PATH="fastlane/metadata/android/ja-JP/changelogs/$EXISTING_CODE.txt"
+          EN_PATH="fastlane/metadata/android/en-US/changelogs/$EXISTING_CODE.txt"
+          git show "refs/remotes/origin/$EXISTING_BRANCH:$EN_PATH" \
+            > "$RUNNER_TEMP/en-changelog-old.txt" 2>/dev/null || true
+          if git show "refs/remotes/origin/$EXISTING_BRANCH:$JA_PATH" \
+               > "$RUNNER_TEMP/ja-changelog-carry.txt" 2>/dev/null; then
+            if cmp -s "$RUNNER_TEMP/ja-changelog-carry.txt" "$RUNNER_TEMP/en-changelog-old.txt"; then
+              rm -f "$RUNNER_TEMP/ja-changelog-carry.txt"
+              echo "ℹ️  ja changelog is still the English placeholder — will regenerate"
+            else
+              echo "🇯🇵 Hand-edited ja changelog found — will carry it over"
+            fi
+          fi
+          if [ -s "$RUNNER_TEMP/en-changelog-old.txt" ] && \
+             grep -qvE '^(• (feat|fix|chore|docs|ci|refactor|test|build|perf|style)(\(|:)|[[:space:]]*$)' \
+               "$RUNNER_TEMP/en-changelog-old.txt"; then
+            cp "$RUNNER_TEMP/en-changelog-old.txt" "$RUNNER_TEMP/en-changelog-carry.txt"
+            echo "🇬🇧 Hand-edited en changelog found — will carry it over"
+          else
+            echo "ℹ️  en changelog looks auto-generated — will regenerate"
+          fi
+        fi
+
+    - name: Extract version and auto-bump if needed
+      id: get_version
+      env:
+        PR_LABELS: ${{ github.event_name == 'pull_request' && join(github.event.pull_request.labels.*.name, ',') || '' }}
+        DISPATCH_BUMP: ${{ github.event_name == 'workflow_dispatch' && inputs.bump || '' }}
+        EXISTING_NUMBER: ${{ steps.detect.outputs.existing_number }}
+        EXISTING_VERSION: ${{ steps.detect.outputs.existing_version }}
+        EXISTING_BRANCH: ${{ steps.detect.outputs.existing_branch }}
+        EXISTING_CODE: ${{ steps.existing.outputs.existing_code }}
+        EXISTING_BRANCH_OK: ${{ steps.existing.outputs.branch_ok }}
+      run: |
+        # Use the latest semver git tag as the authoritative "current version".
+        # This keeps the release version in sync with what was actually published,
+        # regardless of what versionName is currently in build.gradle.kts.
+        LATEST_TAG=$(git tag --sort=-version:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
+
+        # Read values from build.gradle.kts
+        GRADLE_VERSION=$(grep -E '^\s*versionName\s*=\s*"' app/build.gradle.kts | sed -E 's/.*"(.+)".*/\1/')
+        GRADLE_VERSION_CODE=$(grep -E '^\s*versionCode\s*=\s*' app/build.gradle.kts | sed -E 's/.*=\s*([0-9]+).*/\1/')
+
+        if [ -z "$GRADLE_VERSION_CODE" ]; then
+          echo "❌ Could not extract versionCode from build.gradle.kts"
+          exit 1
+        fi
+
+        if [ -n "$LATEST_TAG" ]; then
+          BASE_VERSION="${LATEST_TAG#v}"
+          # Read the versionCode that was recorded at the tagged commit.
+          # This guarantees the new code is exactly TAGGED_CODE + N regardless of
+          # any manual edits to build.gradle.kts after the last release.
+          TAGGED_CODE=$(git show "${LATEST_TAG}:app/build.gradle.kts" 2>/dev/null \
+            | grep -E '^\s*versionCode\s*=\s*' | sed -E 's/.*=\s*([0-9]+).*/\1/')
+          if [ -z "$TAGGED_CODE" ]; then
+            echo "⚠️  Could not read versionCode from ${LATEST_TAG}:app/build.gradle.kts"
+            echo "   Falling back to current build.gradle.kts versionCode ($GRADLE_VERSION_CODE)."
+            echo "   If build.gradle.kts has been manually edited since the last release"
+            echo "   the generated versionCode may not match expectations — please verify."
+            TAGGED_CODE="$GRADLE_VERSION_CODE"
+          fi
+          echo "📍 Latest git tag: $LATEST_TAG (code: $TAGGED_CODE) — using as base for version bump"
+
+          # Decide the bump kind from the merged PR's labels:
+          #   'bump: major' -> major + 1, 'bump: minor' -> minor + 1,
+          #   otherwise -> patch + 1. A missing label therefore always falls
+          # back to the historical patch bump. Manual runs have no PR, so
+          # they take the bump kind from the workflow_dispatch input.
+          BUMP="patch"
+          LABELS_NOSPACE=$(echo "${PR_LABELS:-}" | tr -d ' ')
+          case ",$LABELS_NOSPACE," in
+            *",bump:major,"*) BUMP="major" ;;
+            *",bump:minor,"*) BUMP="minor" ;;
+          esac
+          case "${DISPATCH_BUMP:-}" in
+            major|minor) BUMP="$DISPATCH_BUMP" ;;
+          esac
+          echo "🏷️  Bump kind: $BUMP (PR labels: ${PR_LABELS:-none}, dispatch bump: ${DISPATCH_BUMP:-none})"
+
+          # Compute the version this merge requests, from the latest tag.
+          IFS='.' read -ra PARTS <<< "$BASE_VERSION"
+          case "$BUMP" in
+            major) REQUESTED_VERSION="$((${PARTS[0]} + 1)).0.0" ;;
+            minor) REQUESTED_VERSION="${PARTS[0]}.$((${PARTS[1]} + 1)).0" ;;
+            *)     REQUESTED_VERSION="${PARTS[0]}.${PARTS[1]}.$((${PARTS[2]} + 1))" ;;
+          esac
+          DEFAULT_CODE=$((TAGGED_CODE + 1))
+        elif [ -n "$GRADLE_VERSION" ] && echo "$GRADLE_VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+          # No tags yet: use the version in build.gradle.kts as the first release candidate.
+          # The bump loop below will skip further if that version happens to be taken.
+          REQUESTED_VERSION="$GRADLE_VERSION"
+          DEFAULT_CODE="$GRADLE_VERSION_CODE"
+          echo "📍 No git tags found — using build.gradle.kts version $GRADLE_VERSION as first release candidate"
+        else
+          echo "❌ No git tags found and build.gradle.kts has no valid x.y.z versionName"
+          exit 1
+        fi
+
+        # --- Coalescing decision -------------------------------------------
+        # update:   an open release PR already targets a version >= the one
+        #           this merge requests — refresh it in place, keeping its
+        #           version (and versionCode, see below).
+        # escalate: this merge requests a higher version than the open
+        #           release PR targets (bump label) — open a fresh PR for the
+        #           higher version and close the old one afterwards.
+        # create:   no usable open release PR — historical behaviour.
+        MODE="create"
+        SUPERSEDED_PR=""
+        if [ -n "$EXISTING_NUMBER" ] && [ "$EXISTING_BRANCH_OK" = "true" ] && [ -n "$EXISTING_VERSION" ]; then
+          if [ "$REQUESTED_VERSION" = "$EXISTING_VERSION" ]; then
+            MODE="update"
+          else
+            HIGHER=$(printf '%s\n%s\n' "$REQUESTED_VERSION" "$EXISTING_VERSION" | sort -V | tail -1)
+            if [ "$HIGHER" = "$EXISTING_VERSION" ]; then
+              MODE="update"
+            else
+              MODE="escalate"
+            fi
+          fi
+        elif [ -n "$EXISTING_NUMBER" ]; then
+          # Open release PR exists but its branch is unusable: create a fresh
+          # one and close the broken PR afterwards.
+          SUPERSEDED_PR="$EXISTING_NUMBER:$EXISTING_BRANCH"
+        fi
+
+        if [ "$MODE" = "update" ]; then
+          VERSION="$EXISTING_VERSION"
+          # Keep the open PR's versionCode so the fastlane changelog filename
+          # and anything referencing it stay stable across refreshes. The
+          # max() guards the stale case where a newer release shipped while
+          # this PR sat open (its code must still exceed the shipped code).
+          VERSION_CODE="$DEFAULT_CODE"
+          if [ -n "$EXISTING_CODE" ] && [ "$EXISTING_CODE" -gt "$VERSION_CODE" ]; then
+            VERSION_CODE="$EXISTING_CODE"
+          fi
+          echo "🔀 Coalescing into open release PR #$EXISTING_NUMBER — keeping v$VERSION (code: $VERSION_CODE)"
+        elif [ "$MODE" = "escalate" ]; then
+          VERSION="$REQUESTED_VERSION"
+          # Same max() rule: normally this keeps the existing code (the old
+          # branch was never published, so no gap is created); in the stale
+          # case it moves past the shipped code.
+          VERSION_CODE="$DEFAULT_CODE"
+          if [ -n "$EXISTING_CODE" ] && [ "$EXISTING_CODE" -gt "$VERSION_CODE" ]; then
+            VERSION_CODE="$EXISTING_CODE"
+          fi
+          SUPERSEDED_PR="$EXISTING_NUMBER:$EXISTING_BRANCH"
+          echo "⬆️  Escalating release PR #$EXISTING_NUMBER (v$EXISTING_VERSION) to v$VERSION (code: $VERSION_CODE)"
+        else
+          VERSION="$REQUESTED_VERSION"
+          VERSION_CODE="$DEFAULT_CODE"
+        fi
+
+        # Ensure versionCode satisfies Android's minimum requirement of 1
+        if [ "$VERSION_CODE" -lt 1 ]; then
+          VERSION_CODE=1
+        fi
+
+        # In create/escalate mode, keep bumping until we find a version with
+        # neither an existing tag nor an in-flight release branch. In update
+        # mode the branch exists by design — it is the one being refreshed.
+        if [ "$MODE" != "update" ]; then
+          while git rev-parse "v$VERSION" >/dev/null 2>&1 || \
+                git ls-remote --exit-code origin "refs/heads/release/v$VERSION" >/dev/null 2>&1; do
+            PREV_VERSION="$VERSION"
+            IFS='.' read -ra PARTS <<< "$VERSION"
+            VERSION="${PARTS[0]}.${PARTS[1]}.$((${PARTS[2]} + 1))"
+            VERSION_CODE=$((VERSION_CODE + 1))
+            echo "⚠️  Tag or release branch for v$PREV_VERSION already exists — auto-bumping to v$VERSION (code: $VERSION_CODE)"
+          done
+        fi
+
+        # Always update build.gradle.kts so the release branch has the correct values
+        ORIGINAL_GRADLE_VERSION=$(grep -E '^\s*versionName\s*=\s*"' app/build.gradle.kts | sed -E 's/.*"(.+)".*/\1/')
+        ORIGINAL_GRADLE_CODE=$(grep -E '^\s*versionCode\s*=\s*' app/build.gradle.kts | sed -E 's/.*=\s*([0-9]+).*/\1/')
+        sed -i "s/versionCode = $ORIGINAL_GRADLE_CODE/versionCode = $VERSION_CODE/" app/build.gradle.kts
+        sed -i "s/versionName = \"$ORIGINAL_GRADLE_VERSION\"/versionName = \"$VERSION\"/" app/build.gradle.kts
+        echo "✅ build.gradle.kts: versionName $ORIGINAL_GRADLE_VERSION → $VERSION, versionCode $ORIGINAL_GRADLE_CODE → $VERSION_CODE"
+
+        echo "version=$VERSION" >> $GITHUB_OUTPUT
+        echo "version_code=$VERSION_CODE" >> $GITHUB_OUTPUT
+        echo "tag=v$VERSION" >> $GITHUB_OUTPUT
+        echo "mode=$MODE" >> $GITHUB_OUTPUT
+        echo "superseded_pr=$SUPERSEDED_PR" >> $GITHUB_OUTPUT
+        echo "📦 Next release: $VERSION (code: $VERSION_CODE, mode: $MODE)"
+
+    - name: Populate [Unreleased] from commits since last release
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        PR_TITLE: ${{ github.event.pull_request.title }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        PR_LABELS: ${{ github.event_name == 'pull_request' && join(github.event.pull_request.labels.*.name, ',') || '' }}
+      run: |
+        python3 - <<'PYEOF'
+        import re, os, subprocess
+
+        # With coalescing, the release branch is regenerated from the base
+        # branch on every refresh, so entries must cover everything since the
+        # last tag — a longer window than the old one-release-per-merge flow.
+        # The cap is raised so accumulated entries are not silently dropped.
+        MAX_COMMITS = 50
+
+        event_name = os.environ.get('EVENT_NAME', '')
+        pr_title   = os.environ.get('PR_TITLE', '').strip()
+        pr_number  = os.environ.get('PR_NUMBER', '').strip()
+        pr_labels  = [l.strip().lower() for l in os.environ.get('PR_LABELS', '').split(',') if l.strip()]
+
+        with open('CHANGELOG.md', 'r') as f:
+            content = f.read()
+
+        # Check whether [Unreleased] already has *real* content (at least one list item).
+        # If it does, a developer has curated entries manually — skip auto-fill.
+        # (Curate on the base branch: edits made only on the release branch are
+        # overwritten when the branch is regenerated on the next refresh.)
+        unreleased_match = re.search(
+            r'^## \[Unreleased\]\n(.*?)(?=^## \[|\Z)',
+            content, re.MULTILINE | re.DOTALL
+        )
+        unreleased_body = unreleased_match.group(1).strip() if unreleased_match else ''
+        if unreleased_body and re.search(r'^[ \t]*[-*] ', unreleased_body, re.MULTILINE):
+            print('ℹ️  [Unreleased] already has content — skipping auto-fill')
+            exit(0)
+
+        def categorize_line(line):
+            """Assign a changelog category from a commit subject line."""
+            msg = re.sub(r'^[-*]\s*', '', line)
+            lower = msg.lower()
+            if re.match(r'(feat|feature|add)[\s:(]', lower) or lower.startswith(('add ', 'adds ', 'added ', 'new ')):
+                return 'Added'
+            if re.match(r'(fix|bug|hotfix)[\s:(]', lower) or lower.startswith(('fix ', 'fixes ', 'fixed ', 'bug ')):
+                return 'Fixed'
+            return 'Changed'
+
+        # Always collect all commits since the last release tag. The release
+        # branch is regenerated from the base branch on every refresh, whose
+        # [Unreleased] does not yet contain earlier entries (they were rotated
+        # into the versioned section only on the previous release branch), so
+        # collecting only "since the branch point" would lose them.
+        tag_result = subprocess.run(
+            ['git', 'describe', '--tags', '--abbrev=0'],
+            capture_output=True, text=True
+        )
+        if tag_result.returncode == 0:
+            since_tag = tag_result.stdout.strip()
+            log_range = f'{since_tag}..HEAD'
+            print(f'📍 Collecting commits since {since_tag}')
+        else:
+            log_range = f'-{MAX_COMMITS}'
+            print(f'📍 No tags found; collecting last {MAX_COMMITS} commits')
+
+        log_result = subprocess.run(
+            ['git', 'log', log_range, '--pretty=format:- %s', '--no-merges'],
+            capture_output=True, text=True
+        )
+
+        new_sections = {}  # category -> [lines]
+
+        if log_result.returncode == 0 and log_result.stdout.strip():
+            commits = [l for l in log_result.stdout.strip().splitlines() if l.strip()][:MAX_COMMITS]
+            for commit in commits:
+                # Skip release-automation commits (chore: release vX.Y.Z)
+                if re.match(r'^- chore: release v', commit, re.IGNORECASE):
+                    continue
+                cat = categorize_line(commit)
+                new_sections.setdefault(cat, []).append(commit)
+
+        # Fallback: use PR title if git log produced nothing
+        if not new_sections and event_name == 'pull_request' and pr_title:
+            if any(l in ('bug', 'fix', 'bugfix', 'type: bug') for l in pr_labels):
+                category = 'Fixed'
+            elif any(l in ('enhancement', 'feature', 'new feature', 'type: enhancement') for l in pr_labels):
+                category = 'Added'
+            else:
+                category = 'Changed'
+            pr_ref = f' (#{pr_number})' if pr_number else ''
+            new_sections[category] = [f'- {pr_title}{pr_ref}']
+
+        if not new_sections:
+            print('ℹ️  No entries to add to [Unreleased]')
+            exit(0)
+
+        new_lines = []
+        for cat in ('Added', 'Fixed', 'Changed'):
+            if cat in new_sections:
+                new_lines.append(f'### {cat}')
+                new_lines.extend(new_sections[cat])
+
+        new_content = '\n'.join(new_lines)
+        content = re.sub(
+            r'^(## \[Unreleased\])\n',
+            f'## [Unreleased]\n\n{new_content}\n\n',
+            content,
+            flags=re.MULTILINE
+        )
+
+        with open('CHANGELOG.md', 'w') as f:
+            f.write(content)
+
+        print(f'✅ Populated [Unreleased] with:\n{new_content}')
+        PYEOF
+
+    - name: Update CHANGELOG.md
+      env:
+        VERSION: ${{ steps.get_version.outputs.version }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+      run: |
+        python3 - <<'PYEOF'
+        import re, os
+        from datetime import datetime, timezone
+
+        version = os.environ['VERSION']
+        today = datetime.now(timezone.utc).strftime('%Y-%m-%d')
+        repo = os.environ['GITHUB_REPOSITORY']
+
+        with open('CHANGELOG.md', 'r') as f:
+            content = f.read()
+
+        # Extract content between [Unreleased] and first versioned section
+        unreleased_match = re.search(
+            r'^## \[Unreleased\]\n(.*?)(?=^## \[|\Z)',
+            content, re.MULTILINE | re.DOTALL
+        )
+        unreleased_body = unreleased_match.group(1).strip() if unreleased_match else ''
+
+        # Get previous version (first versioned heading)
+        prev_match = re.search(r'^## \[(\d+\.\d+\.\d+)\]', content, re.MULTILINE)
+        prev_version = prev_match.group(1) if prev_match else None
+
+        # Build new versioned section
+        new_versioned = f'## [{version}] - {today}'
+        if unreleased_body:
+            new_versioned += f'\n\n{unreleased_body}'
+
+        # Replace [Unreleased] block with an empty [Unreleased] + the new versioned section
+        content = re.sub(
+            r'^## \[Unreleased\].*?(?=^## \[|\Z)',
+            f'## [Unreleased]\n\n{new_versioned}\n\n',
+            content,
+            flags=re.MULTILINE | re.DOTALL
+        )
+
+        # Update [Unreleased] comparison link
+        content = re.sub(
+            r'\[Unreleased\]: .*',
+            f'[Unreleased]: https://github.com/{repo}/compare/v{version}...HEAD',
+            content
+        )
+
+        # Insert new version link after [Unreleased] link (only if not already present)
+        if f'[{version}]:' not in content:
+            if prev_version:
+                new_link = f'[{version}]: https://github.com/{repo}/compare/v{prev_version}...v{version}'
+            else:
+                new_link = f'[{version}]: https://github.com/{repo}/releases/tag/v{version}'
+            content = re.sub(
+                r'(\[Unreleased\]: [^\n]+\n)',
+                f'\\g<1>{new_link}\n',
+                content
+            )
+
+        with open('CHANGELOG.md', 'w') as f:
+            f.write(content)
+
+        print(f'✅ CHANGELOG.md updated with version {version}')
+        PYEOF
+
+    - name: Create fastlane changelogs
+      env:
+        VERSION: ${{ steps.get_version.outputs.version }}
+        VERSION_CODE: ${{ steps.get_version.outputs.version_code }}
+      run: |
+        python3 - <<'PYEOF'
+        import re, os, shutil
+
+        version = os.environ['VERSION']
+        version_code = os.environ['VERSION_CODE']
+
+        en_path = f'fastlane/metadata/android/en-US/changelogs/{version_code}.txt'
+        ja_path = f'fastlane/metadata/android/ja-JP/changelogs/{version_code}.txt'
+
+        os.makedirs(os.path.dirname(en_path), exist_ok=True)
+        os.makedirs(os.path.dirname(ja_path), exist_ok=True)
+
+        def extract_changelog_bullets(version):
+            with open('CHANGELOG.md', 'r') as f:
+                content = f.read()
+            version_match = re.search(
+                rf'^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|\Z)',
+                content, re.MULTILINE | re.DOTALL
+            )
+            if not version_match:
+                return f'Version {version}'
+            section = version_match.group(1).strip()
+            lines = []
+            for line in section.split('\n'):
+                line = line.strip()
+                if line.startswith('- '):
+                    lines.append('• ' + line[2:])
+                elif line and not line.startswith('#'):
+                    lines.append(line)
+            return '\n'.join(lines) if lines else f'Version {version}'
+
+        # A hand-written en changelog carried over from the previous
+        # release branch wins over the auto-generated commit list. Note it
+        # may not mention commits merged since it was written — review
+        # before merging.
+        en_carry_path = os.path.join(os.environ.get('RUNNER_TEMP', ''), 'en-changelog-carry.txt')
+        if os.path.exists(en_carry_path):
+            shutil.copyfile(en_carry_path, en_path)
+            print(f'🇬🇧 Restored hand-edited {en_path} from the previous release branch')
+        elif not os.path.exists(en_path):
+            changelog_text = extract_changelog_bullets(version)
+            with open(en_path, 'w') as f:
+                f.write(changelog_text + '\n')
+            print(f'✅ Created {en_path}')
+        else:
+            print(f'ℹ️  {en_path} already exists, skipping')
+
+        # A hand-localised ja changelog carried over from the previous
+        # release branch wins over the English placeholder. Note it may not
+        # mention commits merged since it was written — review before merging.
+        carry_path = os.path.join(os.environ.get('RUNNER_TEMP', ''), 'ja-changelog-carry.txt')
+        if os.path.exists(carry_path):
+            shutil.copyfile(carry_path, ja_path)
+            print(f'🇯🇵 Restored hand-edited {ja_path} from the previous release branch')
+        elif not os.path.exists(ja_path):
+            # Use English content as placeholder; replace manually for Japanese localisation
+            if os.path.exists(en_path):
+                with open(en_path) as f:
+                    en_content = f.read()
+            else:
+                en_content = f'Version {version}\n'
+            with open(ja_path, 'w') as f:
+                f.write(en_content)
+            print(f'✅ Created {ja_path} (using English content as placeholder)')
+        else:
+            print(f'ℹ️  {ja_path} already exists, skipping')
+        PYEOF
+
+    - name: Push release branch and open or refresh PR
+      env:
+        VERSION: ${{ steps.get_version.outputs.version }}
+        MODE: ${{ steps.get_version.outputs.mode }}
+        SUPERSEDED_PR: ${{ steps.get_version.outputs.superseded_pr }}
+        EXISTING_NUMBER: ${{ steps.detect.outputs.existing_number }}
+        EXTRA_PRS: ${{ steps.detect.outputs.extra_prs }}
+        BASE: ${{ env.BASE_BRANCH }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        BRANCH="release/v$VERSION"
+        TAG="v$VERSION"
+
+        git checkout -b "$BRANCH"
+        git add app/build.gradle.kts CHANGELOG.md \
+          fastlane/metadata/android/en-US/changelogs/ \
+          fastlane/metadata/android/ja-JP/changelogs/
+
+        if git diff --staged --quiet; then
+          echo "ℹ️  No file changes — committing empty release marker"
+          git commit --allow-empty -m "chore: release $TAG"
+        else
+          git commit -m "chore: release $TAG"
+        fi
+
+        # --force handles re-runs and coalescing refreshes where the branch
+        # already exists remotely with an older cut of the same release.
+        git push origin "$BRANCH" --force
+        echo "✅ Release branch $BRANCH pushed"
+
+        # Ensure 'release' label exists (--force is idempotent)
+        gh label create release \
+          --description "Automated release PR" \
+          --color "0075ca" \
+          --force
+        echo "✅ 'release' label is ready"
+
+        cat > "$RUNNER_TEMP/release-pr-body.md" <<EOF
+        Automated release PR for \`$TAG\`. Merge this PR to create the git tag and trigger the release build.
+
+        This PR is refreshed automatically whenever a PR merges to \`$BASE\`, so it always contains everything merged since the last release — there is no need to label PRs \`skip-release\` just to batch changes. To curate the release notes, edit the \`[Unreleased]\` section of CHANGELOG.md on \`$BASE\` (edits made directly on this branch are overwritten on refresh, except hand-edited fastlane changelogs (Japanese and English), which are carried over — please review them before merging).
+
+        Last refreshed: $(date -u '+%Y-%m-%d %H:%M UTC')
+        EOF
+
+        if [ "$MODE" = "update" ]; then
+          # Refresh the existing PR in place. If this fails because the PR was
+          # merged or closed in the meantime, fail visibly rather than opening
+          # a duplicate: the next merge will create a fresh release PR.
+          gh pr edit "$EXISTING_NUMBER" \
+            --title "chore: release $TAG" \
+            --body-file "$RUNNER_TEMP/release-pr-body.md"
+          FINAL_NUMBER="$EXISTING_NUMBER"
+          PR_URL=$(gh pr view "$EXISTING_NUMBER" --json url -q '.url')
+          echo "🔀 Release PR #$FINAL_NUMBER refreshed: $PR_URL"
+        else
+          # Create PR; fall back to finding the existing PR on re-runs
+          if ! PR_URL=$(gh pr create \
+            --title "chore: release $TAG" \
+            --body-file "$RUNNER_TEMP/release-pr-body.md" \
+            --base "$BASE" \
+            --head "$BRANCH" \
+            --label "release"); then
+            PR_URL=$(gh pr list --head "$BRANCH" --base "$BASE" --json url -q '.[0].url')
+            if [ -z "$PR_URL" ]; then
+              echo "❌ Failed to create PR and no existing PR found for $BRANCH → $BASE"
+              echo ""
+              echo "   'Allow GitHub Actions to create and approve pull requests' may be"
+              echo "   disabled. Enable it under Settings → Actions → General."
+              exit 1
+            fi
+            echo "ℹ️  Using existing PR: $PR_URL"
+          else
+            echo "✅ Release PR created: $PR_URL"
+          fi
+          FINAL_NUMBER=$(gh pr view "$PR_URL" --json number -q '.number')
+        fi
+
+        # Close superseded / legacy extra release PRs now that the single
+        # up-to-date release PR is in place. Failures here only warn: the
+        # invariant that matters (one current release PR) already holds, and
+        # the next run retries the cleanup.
+        for ENTRY in $SUPERSEDED_PR $EXTRA_PRS; do
+          NUM="${ENTRY%%:*}"
+          HEAD_BRANCH="${ENTRY#*:}"
+          if [ "$NUM" = "$FINAL_NUMBER" ]; then
+            continue
+          fi
+          DELETE_FLAG="--delete-branch"
+          if [ "$HEAD_BRANCH" = "$BRANCH" ]; then
+            # Never delete the branch just pushed (can happen when a broken
+            # PR shared the target branch name).
+            DELETE_FLAG=""
+          fi
+          if gh pr close "$NUM" \
+               --comment "Superseded by #$FINAL_NUMBER — release PRs are coalesced into a single always-current PR, so this one is no longer needed." \
+               $DELETE_FLAG; then
+            echo "🧹 Closed superseded release PR #$NUM"
+          else
+            echo "⚠️  Could not close superseded release PR #$NUM — will retry on the next run"
+          fi
+        done
+
+        echo "📋 Review and merge the PR to trigger tag creation: $PR_URL"
+
+  # Phase 2: Triggered when the release PR (with 'release' label, head = release/v*)
+  # is merged. Pushes the vX.Y.Z git tag, then dispatches the Release Build
+  # workflow explicitly: tags pushed with GITHUB_TOKEN do not trigger other
+  # workflows (GitHub restriction), while workflow_dispatch is exempt.
+  # Tags are not restricted by branch protection rules, so no bypass is
+  # needed here either.
+  create-tag:
+    if: >-
+      github.event.pull_request.merged == true &&
+      contains(github.event.pull_request.labels.*.name, 'release') &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      startsWith(github.event.pull_request.head.ref, 'release/v')
+    name: Create and Push Tag
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write  # push git tag
+      actions: write   # dispatch the Release Build workflow
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.pull_request.base.ref }}
+        fetch-depth: 0
+
+    - name: Configure Git
+      run: |
+        git config user.name "github-actions[bot]"
+        git config user.email "github-actions[bot]@users.noreply.github.com"
+
+    - name: Create and push tag
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        VERSION=$(grep -E '^\s*versionName\s*=\s*"' app/build.gradle.kts | sed -E 's/.*"(.+)".*/\1/')
+        TAG="v$VERSION"
+
+        if git rev-parse "$TAG" >/dev/null 2>&1; then
+          echo "⚠️  Tag $TAG already exists — skipping"
+          exit 0
+        fi
+
+        echo "🏷️  Creating tag: $TAG"
+        git tag -a "$TAG" -m "Release $TAG - Auto-tagged on PR merge"
+
+        echo "📤 Pushing tag: $TAG"
+        git push origin "$TAG"
+
+        echo "✅ Tag $TAG created and pushed successfully!"
+
+        echo "🚀 Dispatching Release Build workflow for $TAG"
+        gh workflow run release.yml --repo "$GITHUB_REPOSITORY" -f tag_name="$TAG"
+        echo "✅ Release Build dispatched for $TAG"
