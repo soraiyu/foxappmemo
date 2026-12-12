@@ -66,4 +66,10 @@
     <string name="onboarding_skip">Skip</string>
     <string name="onboarding_next">Next</string>
     <string name="onboarding_start">Get Started</string>
+    <string name="package_watch_title">Auto-register installs</string>
+    <string name="package_watch_description">Newly installed apps are added to your memo list automatically as \"trying\". When you uninstall an app, a notification asks how it was, so you can rate it with one tap.</string>
+    <string name="uninstall_notification_title">How was \"%s\"?</string>
+    <string name="uninstall_notification_text">Tap a rating to record it, or tap here to open the memo.</string>
+    <string name="notification_channel_uninstall">Uninstall rating</string>
+    <string name="notification_channel_uninstall_desc">Asks how an app was when you uninstall it</string>
 </resources>

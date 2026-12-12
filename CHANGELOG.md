@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Auto-register newly installed apps as "trying" so a memo exists without
+  having to remember to add one; reinstalls keep the existing memo/rating
+- On uninstall, a notification asks how the app was, with one-tap rating
+  actions （自分向きじゃない / ふつう / 好き）; rating "not for me" moves an
+  untouched record to "avoid". Can be turned off in About
+
 ## [1.2.2] - 2026-04-16
 
 ### Changed

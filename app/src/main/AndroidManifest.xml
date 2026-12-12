@@ -4,6 +4,9 @@
     <!-- Required on Android 11+ to enumerate installed apps via PackageManager -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
+    <!-- Ask "how was it?" when an app is uninstalled (Android 13+) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:name=".FoxAppMemoApp"
         android:allowBackup="true"
@@ -29,6 +32,26 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- Auto-register newly installed apps; ask for a rating on uninstall -->
+        <receiver
+            android:name=".packagewatch.PackageChangeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PACKAGE_ADDED" />
+                <action android:name="android.intent.action.PACKAGE_REMOVED" />
+                <data android:scheme="package" />
+            </intent-filter>
+        </receiver>
+
+        <!-- One-tap rating actions from the uninstall notification -->
+        <receiver
+            android:name=".packagewatch.RatingActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.rtneg.foxappmemo.action.RATE_UNINSTALLED_APP" />
+            </intent-filter>
+        </receiver>
 
     </application>
 
