@@ -22,6 +22,7 @@ Alternatively, import [`obtainium_config.json`](obtainium_config.json) directly 
 
 ## Features
 
+- **Auto-register installs** – newly installed apps are added to your memo list automatically as _Trying_; when you uninstall an app, a notification asks how it was so you can rate it with one tap (can be turned off in About)
 - **Browse installed apps** – pick any app from the on-device list and add it to your memo list with one tap
 - **Memos** – attach a free-text note to any app
 - **Simple ratings** – three-level rating: 自分向きじゃない / ふつう / 好き
@@ -38,7 +39,7 @@ Alternatively, import [`obtainium_config.json`](obtainium_config.json) directly 
 
 - **No internet permission** – the app never makes any network requests
 - All data is stored locally in a Room (SQLite) database on your device
-- The only permission declared is `QUERY_ALL_PACKAGES` (required on Android 11+ to enumerate installed apps)
+- The only permissions declared are `QUERY_ALL_PACKAGES` (required on Android 11+ to enumerate installed apps) and `POST_NOTIFICATIONS` (for the uninstall rating prompt)
 
 ---
 
