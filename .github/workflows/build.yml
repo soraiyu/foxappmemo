@@ -7,6 +7,9 @@ on:
     branches: [ "**" ]
   workflow_dispatch:
 
+permissions:
+  contents: read  # checkout only; build/upload need no repo writes
+
 jobs:
   build:
     runs-on: ubuntu-latest
