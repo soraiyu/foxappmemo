@@ -11,9 +11,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
 private val LightColorScheme = lightColorScheme(
+    // Brand orange #F6882D; text on it is dark brown because white only
+    // reaches 2.48:1 (see Color.kt).
     primary = FoxOrange,
-    onPrimary = FoxCream,
-    primaryContainer = FoxOrangeLight,
+    onPrimary = FoxBrownDark,
+    primaryContainer = FoxOrangeContainer,
     onPrimaryContainer = FoxOrangeDark,
     secondary = FoxAmber,
     onSecondary = FoxBrownDark,
@@ -21,31 +23,41 @@ private val LightColorScheme = lightColorScheme(
     onSecondaryContainer = FoxAmberDark,
     tertiary = FoxBrown,
     onTertiary = FoxCream,
-    tertiaryContainer = FoxBrownLight,
+    tertiaryContainer = FoxOrangeContainer,
     onTertiaryContainer = FoxBrownDark,
     background = FoxCream,
+    onBackground = FoxInk,
     surface = FoxCream,
+    onSurface = FoxInk,
+    onSurfaceVariant = FoxInkVariant,
 )
 
 private val DarkColorScheme = darkColorScheme(
     primary = FoxOrangeLight,
-    onPrimary = FoxOrangeDark,
+    onPrimary = FoxBrownDark,
     primaryContainer = FoxOrangeDark,
-    onPrimaryContainer = FoxOrangeLight,
+    onPrimaryContainer = FoxOrangeContainer,
     secondary = FoxAmberLight,
-    onSecondary = FoxAmberDark,
+    onSecondary = FoxBrownDark,
     secondaryContainer = FoxAmberDark,
     onSecondaryContainer = FoxAmberLight,
     tertiary = FoxBrownLight,
     onTertiary = FoxBrownDark,
-    tertiaryContainer = FoxBrownDark,
-    onTertiaryContainer = FoxBrownLight,
+    tertiaryContainer = FoxBrown,
+    onTertiaryContainer = FoxCream,
+    background = FoxNightBackground,
+    onBackground = FoxNightOnSurface,
+    surface = FoxNightSurface,
+    onSurface = FoxNightOnSurface,
+    onSurfaceVariant = FoxBrownLight,
 )
 
 @Composable
 fun FoxAppMemoTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    // The fox palette is the shared identity with KyuubiMask, so it is the
+    // default; dynamic (Material You) colours remain available opt-in.
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = when {
