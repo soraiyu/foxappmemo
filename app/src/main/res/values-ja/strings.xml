@@ -72,4 +72,14 @@
     <string name="uninstall_notification_text">評価をタップして記録するか、ここをタップしてメモを開けます。</string>
     <string name="notification_channel_uninstall">アンインストール時の評価</string>
     <string name="notification_channel_uninstall_desc">アプリを消したときに感想を聞きます</string>
+    <string name="about_version">バージョン %s</string>
+    <string name="about_license">ライセンス</string>
+    <string name="about_license_summary">MIT License</string>
+    <string name="about_source_code">ソースコード</string>
+    <string name="about_source_code_summary">GitHub — soraiyu/foxappmemo</string>
+    <string name="about_sponsor_summary">GitHub Sponsors</string>
+    <string name="about_sister_app">もう一つの狐アプリ: KyuubiMask</string>
+    <string name="about_sister_app_summary">通知の中身を隠してプライバシーを守るアプリ</string>
+    <string name="about_privacy">プライバシー</string>
+    <string name="about_privacy_description">インターネット権限はありません。ネットワーク通信は一切しません。メモ・評価・タグはこの端末の中だけに保存されます。</string>
 </resources>
