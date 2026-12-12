@@ -3,6 +3,7 @@ package com.rtneg.foxappmemo.ui.navigation
 import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavType
@@ -28,13 +29,21 @@ private const val ARG_PACKAGE_NAME = "packageName"
 private const val ARG_APP_NAME = "appName"
 
 @Composable
-fun FoxAppMemoNavGraph(sharedText: String? = null) {
+fun FoxAppMemoNavGraph(sharedText: String? = null, openPackageName: String? = null) {
     val navController = rememberNavController()
     val appContext = LocalContext.current.applicationContext
 
     val startDestination = remember {
         val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         if (prefs.getBoolean(KEY_ONBOARDING_SHOWN, false)) ROUTE_MAIN else ROUTE_ONBOARDING
+    }
+
+    // Launched from the uninstall notification: open that app's memo.
+    LaunchedEffect(openPackageName) {
+        if (openPackageName != null && startDestination == ROUTE_MAIN) {
+            val encoded = Uri.encode(openPackageName)
+            navController.navigate("$ROUTE_ADD_EDIT?$ARG_PACKAGE_NAME=$encoded")
+        }
     }
 
     NavHost(navController = navController, startDestination = startDestination) {
