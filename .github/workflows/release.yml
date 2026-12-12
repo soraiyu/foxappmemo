@@ -1,11 +1,28 @@
 name: Release
 
+# Two entry points:
+#   1. Normal flow: auto-tag.yml Phase 2 creates the vX.Y.Z tag when the
+#      release PR merges, then dispatches this workflow with tag_name.
+#      (Tags pushed with GITHUB_TOKEN do not trigger workflows, so the
+#      dispatch is explicit; a tag pushed by a human also works via the
+#      push trigger below.)
+#   2. Manual escape hatch: dispatch with `version` to build from main,
+#      create the tag and publish in one go (the historical behaviour).
 on:
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
+      tag_name:
+        description: 'Existing tag to build and release (e.g. v1.3.0). Used by auto-tag.yml.'
+        required: false
+        default: ''
+        type: string
       version:
-        description: 'Release version (e.g. v1.2.0)'
-        required: true
+        description: 'Manual release: version to tag from main and release (e.g. v1.3.0). Leave empty when tag_name is set.'
+        required: false
+        default: ''
         type: string
 
 jobs:
@@ -17,38 +34,75 @@ jobs:
       contents: write
 
     steps:
-      - name: Validate version format
+      - name: Resolve tag and mode
+        id: resolve
         run: |
-          if ! echo "${{ inputs.version }}" | grep -qE '^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
-            echo "Error: version must be a SemVer core version in X.Y.Z or vX.Y.Z format without leading zeroes (got: ${{ inputs.version }})"
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${{ github.ref_name }}"
+            MODE="existing-tag"
+          elif [ -n "${{ inputs.tag_name }}" ]; then
+            TAG="${{ inputs.tag_name }}"
+            MODE="existing-tag"
+          elif [ -n "${{ inputs.version }}" ]; then
+            TAG="${{ inputs.version }}"
+            # Normalize: ensure tag always has a v prefix
+            [[ "$TAG" == v* ]] || TAG="v$TAG"
+            MODE="manual"
+          else
+            echo "Error: provide either tag_name (existing tag) or version (manual release from main)."
             exit 1
           fi
+          if ! echo "$TAG" | grep -qE '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+            echo "Error: tag must be a SemVer core version in vX.Y.Z format without leading zeroes (got: $TAG)"
+            exit 1
+          fi
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          echo "mode=$MODE" >> $GITHUB_OUTPUT
+          echo "🏷️  Release $TAG (mode: $MODE)"
 
-      - name: Checkout main
+      - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: main
+          # existing-tag: build exactly the tagged tree (the release PR
+          # already bumped versionName/versionCode and rotated CHANGELOG).
+          # manual: historical behaviour, build from main.
+          ref: ${{ steps.resolve.outputs.mode == 'existing-tag' && steps.resolve.outputs.tag || 'main' }}
           fetch-depth: 0
 
-      - name: Check if tag already exists
+      - name: Check tag state
         id: check_tag
         run: |
-          TAG="${{ inputs.version }}"
-          # Normalize: ensure tag always has a v prefix
-          [[ "$TAG" == v* ]] || TAG="v$TAG"
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
-          if git ls-remote --tags origin "refs/tags/$TAG" | grep -q "refs/tags/$TAG$"; then
+          TAG="${{ steps.resolve.outputs.tag }}"
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
             echo "exists=true" >> $GITHUB_OUTPUT
-            echo "Tag $TAG already exists, skipping."
           else
             echo "exists=false" >> $GITHUB_OUTPUT
           fi
+          if [ "${{ steps.resolve.outputs.mode }}" = "existing-tag" ] && ! git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "Error: tag $TAG does not exist. Create it first (merge the release PR) or use the manual version input."
+            exit 1
+          fi
+          if [ "${{ steps.resolve.outputs.mode }}" = "manual" ] && git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG already exists, skipping manual release."
+          fi
+
+      # In manual mode an existing tag means "already released" (historical
+      # skip). In existing-tag mode the tag must exist and we always build;
+      # re-dispatching after a failure is the recovery path.
+      - name: Decide whether to build
+        id: decide
+        run: |
+          if [ "${{ steps.resolve.outputs.mode }}" = "manual" ] && [ "${{ steps.check_tag.outputs.exists }}" = "true" ]; then
+            echo "build=false" >> $GITHUB_OUTPUT
+          else
+            echo "build=true" >> $GITHUB_OUTPUT
+          fi
 
       - name: Extract release notes from CHANGELOG.md
-        if: steps.check_tag.outputs.exists == 'false'
+        if: steps.decide.outputs.build == 'true'
         id: notes
         run: |
-          TAG="${{ steps.check_tag.outputs.tag }}"
+          TAG="${{ steps.resolve.outputs.tag }}"
           VERSION="${TAG#v}"
           # Extract the section for the given version from CHANGELOG.md
           NOTES=$(awk "/^## \[$VERSION\]/{found=1; next} found && /^## \[/{exit} found{print}" CHANGELOG.md)
@@ -60,7 +114,7 @@ jobs:
           echo "See CHANGELOG.md for full details." >> /tmp/release_notes.md
 
       - name: Set up JDK 17
-        if: steps.check_tag.outputs.exists == 'false'
+        if: steps.decide.outputs.build == 'true'
         uses: actions/setup-java@v4
         with:
           java-version: '17'
@@ -68,11 +122,11 @@ jobs:
           cache: gradle
 
       - name: Grant execute permission for gradlew
-        if: steps.check_tag.outputs.exists == 'false'
+        if: steps.decide.outputs.build == 'true'
         run: chmod +x gradlew
 
       - name: Decode keystore
-        if: steps.check_tag.outputs.exists == 'false'
+        if: steps.decide.outputs.build == 'true'
         run: |
           umask 077
           # Expected secrets are generated by .github/workflows/generate-keystore.yml
@@ -80,7 +134,7 @@ jobs:
           chmod 600 /tmp/release.keystore
 
       - name: Verify release keystore
-        if: steps.check_tag.outputs.exists == 'false'
+        if: steps.decide.outputs.build == 'true'
         env:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
@@ -91,7 +145,7 @@ jobs:
             > /dev/null
 
       - name: Build release APK
-        if: steps.check_tag.outputs.exists == 'false'
+        if: steps.decide.outputs.build == 'true'
         env:
           SIGNING_STORE_FILE: /tmp/release.keystore
           SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -99,16 +153,25 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew assembleRelease
 
-      - name: Create tag and GitHub release
-        if: steps.check_tag.outputs.exists == 'false'
+      - name: Create tag (manual mode) and GitHub release
+        if: steps.decide.outputs.build == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="${{ steps.check_tag.outputs.tag }}"
-          git tag "$TAG"
-          git push origin "$TAG"
-          gh release create "$TAG" \
-            --title "$TAG" \
-            --notes-file /tmp/release_notes.md \
-            --target main \
-            app/build/outputs/apk/release/app-release.apk
+          TAG="${{ steps.resolve.outputs.tag }}"
+          if [ "${{ steps.resolve.outputs.mode }}" = "manual" ]; then
+            git tag "$TAG"
+            git push origin "$TAG"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Re-dispatch recovery: refresh notes and replace the APK asset.
+            gh release edit "$TAG" --title "$TAG" --notes-file /tmp/release_notes.md
+            gh release upload "$TAG" --clobber \
+              app/build/outputs/apk/release/app-release.apk
+          else
+            gh release create "$TAG" \
+              --title "$TAG" \
+              --notes-file /tmp/release_notes.md \
+              --verify-tag \
+              app/build/outputs/apk/release/app-release.apk
+          fi
