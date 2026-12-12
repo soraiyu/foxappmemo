@@ -2,6 +2,7 @@ package com.rtneg.foxappmemo.ui.screen.onboarding
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -36,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.rtneg.foxappmemo.R
+import com.rtneg.foxappmemo.ui.theme.FoxOrangeStrong
 import kotlinx.coroutines.launch
 
 private data class OnboardingPage(
@@ -64,6 +67,11 @@ private val pages = listOf(
         icon = Icons.Default.FilterList,
         titleResId = R.string.onboarding_title_4,
         descResId = R.string.onboarding_desc_4,
+    ),
+    OnboardingPage(
+        icon = Icons.Default.NotificationsActive,
+        titleResId = R.string.onboarding_title_5,
+        descResId = R.string.onboarding_desc_5,
     ),
 )
 
@@ -98,7 +106,11 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                         .clip(CircleShape)
                         .background(
                             if (index == pagerState.currentPage) {
-                                MaterialTheme.colorScheme.primary
+                                if (isSystemInDarkTheme()) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    FoxOrangeStrong
+                                }
                             } else {
                                 MaterialTheme.colorScheme.outlineVariant
                             },
@@ -148,12 +160,20 @@ private fun OnboardingPageContent(page: OnboardingPage) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            imageVector = page.icon,
-            contentDescription = null,
-            modifier = Modifier.size(80.dp),
-            tint = MaterialTheme.colorScheme.primary,
-        )
+        Box(
+            modifier = Modifier
+                .size(128.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = page.icon,
+                contentDescription = null,
+                modifier = Modifier.size(64.dp),
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
         Spacer(modifier = Modifier.height(32.dp))
         Text(
             text = stringResource(page.titleResId),

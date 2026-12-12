@@ -82,4 +82,6 @@
     <string name="about_sister_app_summary">Hides notification content to protect your privacy</string>
     <string name="about_privacy">Privacy</string>
     <string name="about_privacy_description">No internet permission — this app never makes network requests. Your memos, ratings and tags are stored only on this device.</string>
+    <string name="onboarding_title_5">Installs and uninstalls, handled</string>
+    <string name="onboarding_desc_5">Newly installed apps are added automatically as \"trying\". When you uninstall an app, a notification asks how it was — rate it with one tap.\n\nThis uses the notification permission. You can turn the whole feature off anytime in About.</string>
 </resources>

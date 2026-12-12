@@ -56,7 +56,7 @@
     <string name="onboarding_title_2">アプリを追加する</string>
     <string name="onboarding_desc_2">右下の＋ボタンからアプリを手動で登録できます。\n上部の📱ボタンを押すと端末にインストール済みのアプリ一覧が表示され、タップするだけで追加できます。</string>
     <string name="onboarding_title_3">ステータス・評価・タグ</string>
-    <string name="onboarding_desc_3">ステータスで管理状態を記録（trying / ongoing / main など）。\n評価でお気に入り度を残し、自由なタグで分類できます。</string>
+    <string name="onboarding_desc_3">ステータスで管理状態を記録（試用中 / 継続中 / メイン など）。\n評価でお気に入り度を残し、自由なタグで分類できます。</string>
     <string name="onboarding_title_4">絞り込み・検索</string>
     <string name="onboarding_desc_4">検索バーでアプリ名を素早く検索。\nフィルターボタンでステータス・評価・タグを組み合わせて絞り込むことができます。</string>
     <string name="about">このアプリについて</string>
@@ -82,4 +82,6 @@
     <string name="about_sister_app_summary">通知の中身を隠してプライバシーを守るアプリ</string>
     <string name="about_privacy">プライバシー</string>
     <string name="about_privacy_description">インターネット権限はありません。ネットワーク通信は一切しません。メモ・評価・タグはこの端末の中だけに保存されます。</string>
+    <string name="onboarding_title_5">インストールもアンインストールも自動で</string>
+    <string name="onboarding_desc_5">新しくインストールしたアプリは「試用中」として自動で追加されます。アンインストールしたときは通知で感想を聞くので、タップ1回で評価を残せます。\n\nそのために通知の許可を使います。この機能はAbout画面でいつでもオフにできます。</string>
 </resources>
