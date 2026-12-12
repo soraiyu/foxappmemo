@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Simplified Chinese （简体中文） and Traditional Chinese （繁體中文）
+  localization, including the store listing
+- About screen now links to the sister fox app KyuubiMask, the MIT
+  license and the source code, and shows the app icon and version
+- Onboarding explains auto-registering installs and the uninstall
+  rating notification
+- Dependabot (weekly, Gradle + GitHub Actions) and a `ci-latest`
+  prerelease with the latest debug APK
+
+### Changed
+
+- Fox palette unified with KyuubiMask on the icon orange `#F6882D`
+  (light and dark themes; dynamic colour is now opt-in)
+
 ## [1.3.0] - 2026-12-12
 
 ### Added
