@@ -3,7 +3,7 @@ name: CI Debug Delivery
 # Publishes the debug APK from a successful Build APK run to the rolling
 # `ci-latest` prerelease, so anyone (including bench verification) can
 # download it without a GitHub login.
-# Download: https://github.com/soraiyu/foxappmemo/releases/download/ci-latest/foxappmemo-debug.apk
+# Download: https://github.com/soraiyu/foxappmemo/releases/download/ci-latest/foxappmemo-dev.apk
 #
 # Same design as KyuubiMask's ci-debug-delivery.yml (separation of build
 # and publish, to avoid the "pwn request" pattern):
@@ -31,7 +31,7 @@ permissions:
 
 jobs:
   publish:
-    name: Publish debug APK to ci-latest
+    name: Publish dev APK to ci-latest
     runs-on: ubuntu-latest
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
@@ -41,7 +41,7 @@ jobs:
         github.event.workflow_run.event == 'pull_request'
       )
     steps:
-    - name: Download the debug APK artifact
+    - name: Download the dev APK artifact
       uses: actions/download-artifact@v6
       with:
         name: app-debug
@@ -60,18 +60,18 @@ jobs:
           echo "❌ app-debug.apk not found in the artifact" >&2
           exit 1
         fi
-        cp "$APK" foxappmemo-debug.apk
-        ls -lh foxappmemo-debug.apk
+        cp "$APK" foxappmemo-dev.apk
+        ls -lh foxappmemo-dev.apk
 
         # Create the rolling prerelease on first use (prereleases are never "Latest")
         if ! gh release view ci-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
           gh release create ci-latest --repo "$GITHUB_REPOSITORY" \
             --prerelease \
-            --title "CI debug build (latest)" \
-            --notes "Rolling debug build from the latest successful Build APK run. For testing only — not a release."
+            --title "CI dev build (latest)" \
+            --notes "Rolling dev build from the latest successful Build APK run. For testing only — not a release."
         fi
 
-        gh release upload ci-latest foxappmemo-debug.apk --repo "$GITHUB_REPOSITORY" --clobber
+        gh release upload ci-latest foxappmemo-dev.apk --repo "$GITHUB_REPOSITORY" --clobber
         gh release edit ci-latest --repo "$GITHUB_REPOSITORY" \
-          --notes "Rolling debug build from the latest successful Build APK run. For testing only — not a release. Built from commit ${HEAD_SHA} (branch ${HEAD_BRANCH}). Download: https://github.com/${GITHUB_REPOSITORY}/releases/download/ci-latest/foxappmemo-debug.apk"
+          --notes "Rolling dev build from the latest successful Build APK run. For testing only — not a release. Built from commit ${HEAD_SHA} (branch ${HEAD_BRANCH}). Download: https://github.com/${GITHUB_REPOSITORY}/releases/download/ci-latest/foxappmemo-dev.apk"
         echo "✅ Published to https://github.com/${GITHUB_REPOSITORY}/releases/tag/ci-latest"

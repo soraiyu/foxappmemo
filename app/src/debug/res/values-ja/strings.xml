@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dev build label, so it is distinguishable from the release build
+         on the home screen. Overrides app_name in every locale. -->
+    <string name="app_name">FoxAppMemo-dev</string>
+</resources>
