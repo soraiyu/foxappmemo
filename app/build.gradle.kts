@@ -8,7 +8,11 @@ plugins {
 
 android {
     namespace = "com.rtneg.foxappmemo"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.rtneg.foxappmemo"
