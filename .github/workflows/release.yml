@@ -61,7 +61,7 @@ jobs:
           echo "🏷️  Release $TAG (mode: $MODE)"
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # existing-tag: build exactly the tagged tree (the release PR
           # already bumped versionName/versionCode and rotated CHANGELOG).
