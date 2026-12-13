@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- "How to use" in About replays the onboarding introduction
+
+### Fixed
+
+- Onboarding now shows again after a reinstall: its flag moved to a
+  preferences file excluded from Auto Backup (previously the backed-up
+  flag made a fresh install look already-onboarded)
+
 ## [1.4.0] - 2026-12-13
 
 ### Added

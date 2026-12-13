@@ -84,4 +84,6 @@
     <string name="about_privacy_description">インターネット権限はありません。ネットワーク通信は一切しません。メモ・評価・タグはこの端末の中だけに保存されます。</string>
     <string name="onboarding_title_5">インストールもアンインストールも自動で</string>
     <string name="onboarding_desc_5">新しくインストールしたアプリは「試用中」として自動で追加されます。アンインストールしたときは通知で感想を聞くので、タップ1回で評価を残せます。\n\nそのために通知の許可を使います。この機能はAbout画面でいつでもオフにできます。</string>
+    <string name="how_to_use">使い方</string>
+    <string name="how_to_use_summary">はじめの説明をもう一度見る</string>
 </resources>

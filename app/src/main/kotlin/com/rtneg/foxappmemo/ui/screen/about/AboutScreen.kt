@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -80,7 +81,7 @@ private fun openExternal(context: Context, url: String) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AboutScreen(onNavigateBack: () -> Unit) {
+fun AboutScreen(onNavigateBack: () -> Unit, onHowToUse: () -> Unit = {}) {
     val context = LocalContext.current
     val versionName = remember {
         runCatching {
@@ -149,6 +150,14 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
 
             PackageWatchToggle()
 
+            AboutLinkRow(
+                icon = Icons.Default.HelpOutline,
+                title = stringResource(R.string.how_to_use),
+                summary = stringResource(R.string.how_to_use_summary),
+                onClick = onHowToUse,
+                showExternalIcon = false,
+            )
+
             HorizontalDivider()
 
             AboutLinkRow(
@@ -210,6 +219,7 @@ private fun AboutLinkRow(
     title: String,
     summary: String,
     onClick: () -> Unit,
+    showExternalIcon: Boolean = true,
 ) {
     Row(
         modifier = Modifier
@@ -233,7 +243,7 @@ private fun AboutLinkRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Icon(
+        if (showExternalIcon) Icon(
             Icons.AutoMirrored.Filled.OpenInNew,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,

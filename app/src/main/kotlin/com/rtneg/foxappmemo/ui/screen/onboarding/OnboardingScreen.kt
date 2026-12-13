@@ -76,7 +76,7 @@ private val pages = listOf(
 )
 
 @Composable
-fun OnboardingScreen(onComplete: () -> Unit) {
+fun OnboardingScreen(onComplete: () -> Unit, isReplay: Boolean = false) {
     val pagerState = rememberPagerState(pageCount = { pages.size })
     val scope = rememberCoroutineScope()
     val isLastPage = pagerState.currentPage == pages.lastIndex
@@ -145,7 +145,7 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                     }
                 },
             ) {
-                Text(stringResource(if (isLastPage) R.string.onboarding_start else R.string.onboarding_next))
+                Text(stringResource(when { !isLastPage -> R.string.onboarding_next; isReplay -> R.string.close; else -> R.string.onboarding_start }))
             }
         }
     }
