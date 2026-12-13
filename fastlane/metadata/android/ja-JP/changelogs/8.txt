@@ -1,0 +1,6 @@
+• feat: 開発版を-dev名前にする（パッケージ・表示名・ci-latest成果物）
+• build(deps): bump actions/download-artifact from 6 to 8
+• build(deps): bump actions/checkout from 4 to 7
+• Bump room from 2.6.1 to 2.8.5
+• Bump actions/upload-artifact from 4 to 7
+• Bump actions/setup-java from 4 to 6
