@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fox palette unified with KyuubiMask on the icon orange `#F6882D`
   (light and dark themes; dynamic colour is now opt-in)
+- Development builds are now named `-dev`: package
+  `com.rtneg.foxappmemo.dev`, version suffix `-dev`, app label
+  "FoxAppMemo-dev", so they install alongside the release build.
+  The `ci-latest` download is renamed to `foxappmemo-dev.apk`
 
 ## [1.3.0] - 2026-12-12
 

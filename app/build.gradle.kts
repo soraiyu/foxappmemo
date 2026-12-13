@@ -39,6 +39,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Dev builds install alongside the release build and are
+            // labelled as such (app name override in src/debug/res).
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
