@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Build toolchain generation update: Gradle 9.9.3, AGP 9.5.3 (built-in
+  Kotlin), Kotlin 2.4.10, KSP 2.3.15, Hilt 2.61, Compose BOM 2026.12.00,
+  compileSdk 37.1 (targetSdk unchanged at 35), kotlinx-serialization 1.13.0,
+  navigation-compose 2.10.2. No user-facing behavior change intended.
+
 ## [1.4.0] - 2026-12-13
 
 ### Added
