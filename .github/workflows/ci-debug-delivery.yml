@@ -42,7 +42,7 @@ jobs:
       )
     steps:
     - name: Download the dev APK artifact
-      uses: actions/download-artifact@v6
+      uses: actions/download-artifact@v8
       with:
         name: app-debug
         run-id: ${{ github.event.workflow_run.id }}
