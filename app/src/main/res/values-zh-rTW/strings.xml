@@ -84,4 +84,6 @@
     <string name="about_privacy_description">本應用程式沒有網路權限，絕不會連網。你的備忘、評價和標籤只保存在這台裝置上。</string>
     <string name="onboarding_title_5">安裝與解除安裝，自動處理</string>
     <string name="onboarding_desc_5">新安裝的應用程式會自動以「試用中」加入。解除安裝應用程式時，會透過通知詢問感想 — 點一下就能留下評價。\n\n這會用到通知權限。你可以隨時在「關於」中關閉整個功能。</string>
+    <string name="how_to_use">使用方法</string>
+    <string name="how_to_use_summary">重新查看入門說明</string>
 </resources>

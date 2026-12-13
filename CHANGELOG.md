@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- "How to use" in About replays the onboarding introduction
+
+### Fixed
+
+- Onboarding now shows again after a reinstall: its flag moved to a
+  preferences file excluded from Auto Backup (previously the backed-up
+  flag made a fresh install look already-onboarded)
+
 ### Changed
 
 - Build toolchain generation update: Gradle 9.9.3, AGP 9.5.3 (built-in

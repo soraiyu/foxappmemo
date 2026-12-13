@@ -18,6 +18,9 @@ import com.rtneg.foxappmemo.ui.screen.main.MainScreen
 import com.rtneg.foxappmemo.ui.screen.onboarding.OnboardingScreen
 
 private const val PREFS_NAME = "foxappmemo_prefs"
+// Onboarding flag lives in its own file, excluded from Auto Backup
+// (see res/xml/backup_rules.xml), so a reinstall shows it again.
+private const val ONBOARDING_PREFS_NAME = "foxappmemo_onboarding"
 private const val KEY_ONBOARDING_SHOWN = "onboarding_shown"
 
 private const val ROUTE_ONBOARDING = "onboarding"
@@ -25,6 +28,7 @@ private const val ROUTE_MAIN = "main"
 private const val ROUTE_ADD_EDIT = "add_edit"
 private const val ROUTE_INSTALLED_APPS = "installed_apps"
 private const val ROUTE_ABOUT = "about"
+private const val ROUTE_HOW_TO = "how_to"
 private const val ARG_PACKAGE_NAME = "packageName"
 private const val ARG_APP_NAME = "appName"
 
@@ -34,8 +38,12 @@ fun FoxAppMemoNavGraph(sharedText: String? = null, openPackageName: String? = nu
     val appContext = LocalContext.current.applicationContext
 
     val startDestination = remember {
-        val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        if (prefs.getBoolean(KEY_ONBOARDING_SHOWN, false)) ROUTE_MAIN else ROUTE_ONBOARDING
+        val prefs = appContext.getSharedPreferences(ONBOARDING_PREFS_NAME, Context.MODE_PRIVATE)
+        // Migration: older versions kept the flag in the backed-up prefs file.
+        val legacy = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_ONBOARDING_SHOWN, false) ||
+            legacy.getBoolean(KEY_ONBOARDING_SHOWN, false)
+        ) ROUTE_MAIN else ROUTE_ONBOARDING
     }
 
     // Launched from the uninstall notification: open that app's memo.
@@ -50,7 +58,7 @@ fun FoxAppMemoNavGraph(sharedText: String? = null, openPackageName: String? = nu
         composable(ROUTE_ONBOARDING) {
             OnboardingScreen(
                 onComplete = {
-                    appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    appContext.getSharedPreferences(ONBOARDING_PREFS_NAME, Context.MODE_PRIVATE)
                         .edit()
                         .putBoolean(KEY_ONBOARDING_SHOWN, true)
                         .commit()
@@ -115,7 +123,16 @@ fun FoxAppMemoNavGraph(sharedText: String? = null, openPackageName: String? = nu
             )
         }
         composable(ROUTE_ABOUT) {
-            AboutScreen(onNavigateBack = { navController.popBackStack() })
+            AboutScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onHowToUse = { navController.navigate(ROUTE_HOW_TO) },
+            )
+        }
+        composable(ROUTE_HOW_TO) {
+            OnboardingScreen(
+                onComplete = { navController.popBackStack() },
+                isReplay = true,
+            )
         }
     }
 }

@@ -84,4 +84,6 @@
     <string name="about_privacy_description">本应用没有网络权限，绝不会联网。你的备忘、评价和标签只保存在这台设备上。</string>
     <string name="onboarding_title_5">安装与卸载，自动处理</string>
     <string name="onboarding_desc_5">新安装的应用会自动以“试用中”加入。卸载应用时，会通过通知询问感想 — 点一下就能留下评价。\n\n这会用到通知权限。你可以随时在“关于”中关闭整个功能。</string>
+    <string name="how_to_use">使用方法</string>
+    <string name="how_to_use_summary">重新查看入门说明</string>
 </resources>
